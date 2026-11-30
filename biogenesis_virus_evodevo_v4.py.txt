@@ -1,0 +1,77 @@
+
+import numpy as np
+from scipy.stats import linregress
+import matplotlib.pyplot as plt
+
+MU_FRICCION = 0.0350
+GAMMA_UNI = 0.0100
+ALPHA_VACIO = 0.9965
+ALPHA_ECOMP = 1.0 / 137.036
+GAMMA_ROBIN = 1.5000
+BETA_POZO = 0.1700
+PHI_AUREO = (1.0 + np.sqrt(5.0)) / 2.0
+
+MU_UNIF = MU_FRICCION + ALPHA_ECOMP
+LAMBDA_LOG = float(np.log(1.0 / GAMMA_UNI))
+OMEGA_GARGANTA = ALPHA_VACIO - (LAMBDA_LOG * MU_UNIF)
+
+gradiente_termodinamico = np.linspace(0.0, 10.0, 300)
+umbral_abiogen = 4.20
+
+orden_disipativo = 100.0 / (1.0 + np.exp(-OMEGA_GARGANTA * 1.65 * (gradiente_termodinamico - umbral_abiogen)))
+memoria_genomica = 100.0 / (1.0 + np.exp(-OMEGA_GARGANTA * 2.10 * (gradiente_termodinamico - (umbral_abiogen + 1.45))))
+
+flujo_virus_frontera = np.maximum(memoria_genomica - orden_disipativo * 0.65, 0.0)
+flujo_virus_frontera = (flujo_virus_frontera / np.max(flujo_virus_frontera)) * 100.0
+
+temp_estres_C = np.linspace(20.0, 50.0, 200)
+t_critica_hsp90 = 38.5
+
+actividad_hsp90 = 100.0 / (1.0 + np.exp(OMEGA_GARGANTA * 0.75 * (temp_estres_C - t_critica_hsp90)))
+beta_grn = BETA_POZO + (ALPHA_VACIO - BETA_POZO) * (actividad_hsp90 / 100.0)
+disparidad_fenotipica = 100.0 * (1.0 - (actividad_hsp90 / 100.0)) ** 1.35
+
+k_salida = np.array([1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 64.0], dtype=float)
+exponente_grn_u4 = float(1.0 + GAMMA_ROBIN - (MU_UNIF * 6.5))
+prob_k_out = (k_salida ** (-exponente_grn_u4))
+prob_k_out = prob_k_out / np.sum(prob_k_out)
+
+print("=" * 78)
+print("   BIOGÉNESIS PREBIÓTICA, VIRUS Y REDES EVO-DEVO U4 (VALIDACIÓN v4.0)")
+print("=" * 78)
+print(f"1. CONTINUO ABIÓTICO -> VIRUS -> CÉLULA VIVA:")
+print(f"   Umbral Autoorganización Hidrotermal     : Gradiente = {umbral_abiogen:.2f} u.a.")
+print(f"   Pico Nicho Viral (Información Frontera) : Gradiente = {float(gradiente_termodinamico.item(int(np.argmax(flujo_virus_frontera)))):.2f} u.a.")
+print("-" * 78)
+print(f"2. DESCANALIZACIÓN DE WADDINGTON / CHAPERONAS Hsp90:")
+print(f"   Umbral Térmico Ruptura Canalización     : T_c = {t_critica_hsp90:.1f} °C")
+print(f"   Rango Orden Fraccionario GRN (Beta)     : ({float(np.min(beta_grn)):.4f}, {float(np.max(beta_grn)):.4f})")
+print("-" * 78)
+print(f"3. TOPOLOGÍA DE REDES DE REGULACIÓN GÉNICA (GRNs):")
+print(f"--> Exponente Ley de Potencia P(k_out)      : -λ = -{exponente_grn_u4:.4f} (Rango empírico: -2.0 a -2.5)")
+print("=" * 78)
+
+fig = plt.figure(figsize=(13.5, 4.8), dpi=300)
+
+ax1 = fig.add_subplot(1, 2, 1)
+ax1.plot(gradiente_termodinamico, orden_disipativo, color='navy', lw=2.3, label='Estructuras Disipativas (Bénard / Hidrotermal)')
+ax1.plot(gradiente_termodinamico, memoria_genomica, color='forestgreen', lw=2.3, label='Polímero Informacional (ARN/ADN Celular)')
+ax1.plot(gradiente_termodinamico, flujo_virus_frontera, '--', color='crimson', lw=2.1, label='Dominio Viral (Información sin Metabolismo)')
+ax1.axvline(umbral_abiogen, color='gray', ls=':', lw=1.4)
+ax1.set_title('A. Continuo Termodinámico: Biogénesis y Frontera Viral')
+ax1.set_xlabel('Gradiente Redox / Térmico Ambiental [u.a.]')
+ax1.set_ylabel('Grado de Organización / Información [%]')
+ax1.legend(fontsize=7.8, loc='upper left'); ax1.grid(True, alpha=0.3)
+
+ax2 = fig.add_subplot(1, 2, 2)
+ax2.plot(temp_estres_C, actividad_hsp90, color='teal', lw=2.3, label='Canalización Chaperonas Hsp90 [%]')
+ax2.plot(temp_estres_C, disparidad_fenotipica, color='darkorange', lw=2.4, label='Liberación Variación Críptica (Evo-Devo) [%]')
+ax2.axvline(t_critica_hsp90, color='crimson', ls='--', lw=1.6, label=f'Umbral Descanalización ({t_critica_hsp90:.1f} °C)')
+ax2.set_title('B. Ruptura de Canalización (Waddington / Hsp90)')
+ax2.set_xlabel('Estrés Térmico / Perturbación Ambiental [°C]')
+ax2.set_ylabel('Actividad / Disparidad Morfológica [%]')
+ax2.legend(fontsize=8, loc='center left'); ax2.grid(True, alpha=0.3)
+
+plt.tight_layout()
+plt.savefig('fig2_v4_biogenesis_evodevo.png', dpi=300)
+plt.show()
